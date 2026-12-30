@@ -27,14 +27,8 @@ class OrderManagementController extends Controller
     public function index(Request $request): Response
     {
         if (! $request->filled('session_id')) {
-            $sessions = JastipSession::query()
-                ->withCount('orders')
-                ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
-                ->orderByDesc('scheduled_at')
-                ->get(['id', 'name', 'status', 'scheduled_at']);
-
             return Inertia::render('orders/Sessions', [
-                'sessions' => $sessions,
+                'sessions' => JastipSession::forOrderSelection(),
             ]);
         }
 
