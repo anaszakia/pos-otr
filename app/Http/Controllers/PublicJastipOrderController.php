@@ -85,7 +85,7 @@ class PublicJastipOrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ]);
 
-        $proofPath = $request->file('proof')->store('payment-proofs', 'local');
+        $proofPath = $request->file('proof')->store('payment-proofs', config('filesystems.private_upload_disk', 'local'));
 
         $order = DB::transaction(function () use ($jastipSession, $validated, $proofPath): Order {
             $menuIds = collect($validated['items'])->pluck('session_menu_id')->all();
@@ -225,12 +225,13 @@ class PublicJastipOrderController extends Controller
 
     public function downloadQris(PaymentSetting $paymentSetting): StreamedResponse
     {
+        $publicDisk = config('filesystems.public_upload_disk', 'public');
         abort_unless($paymentSetting->is_active && $paymentSetting->type === 'qris' && $paymentSetting->qris_image_path, 404);
-        abort_unless(Storage::disk('public')->exists($paymentSetting->qris_image_path), 404);
+        abort_unless(Storage::disk($publicDisk)->exists($paymentSetting->qris_image_path), 404);
 
         $filename = 'qris-'.Str::slug($paymentSetting->name).'.jpg';
 
-        return Storage::disk('public')->download($paymentSetting->qris_image_path, $filename);
+        return Storage::disk($publicDisk)->download($paymentSetting->qris_image_path, $filename);
     }
 
     private function generateOrderNumber(): string

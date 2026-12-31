@@ -44,7 +44,9 @@ class PaymentSetting extends Model
 
     public function getQrisImageUrlAttribute(): ?string
     {
-        return $this->qris_image_path ? Storage::disk('public')->url($this->qris_image_path) : null;
+        return $this->qris_image_path
+            ? Storage::disk(config('filesystems.public_upload_disk', 'public'))->url($this->qris_image_path)
+            : null;
     }
 
     /**

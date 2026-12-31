@@ -27,8 +27,9 @@ class SessionMenuController extends Controller
         ]);
 
         $isStockLimited = (bool) ($validated['is_stock_limited'] ?? false);
+        $publicDisk = config('filesystems.public_upload_disk', 'public');
         $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store('session-menus', 'public')
+            ? $request->file('image')->store('session-menus', $publicDisk)
             : null;
 
         $jastipSession->menus()->create([
@@ -64,10 +65,11 @@ class SessionMenuController extends Controller
         $imagePath = $sessionMenu->image_path;
 
         if ($request->hasFile('image')) {
+            $publicDisk = config('filesystems.public_upload_disk', 'public');
             if ($imagePath) {
-                Storage::disk('public')->delete($imagePath);
+                Storage::disk($publicDisk)->delete($imagePath);
             }
-            $imagePath = $request->file('image')->store('session-menus', 'public');
+            $imagePath = $request->file('image')->store('session-menus', $publicDisk);
         }
 
         $sessionMenu->update([

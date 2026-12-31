@@ -199,9 +199,10 @@ class OrderManagementController extends Controller
 
     public function proof(Payment $payment): StreamedResponse
     {
-        abort_if(! $payment->proof_path || ! Storage::disk('local')->exists($payment->proof_path), 404);
+        $privateDisk = config('filesystems.private_upload_disk', 'local');
+        abort_if(! $payment->proof_path || ! Storage::disk($privateDisk)->exists($payment->proof_path), 404);
 
-        return Storage::disk('local')->response($payment->proof_path);
+        return Storage::disk($privateDisk)->response($payment->proof_path);
     }
 
     public function verifyPayment(Request $request, Order $order, Payment $payment): RedirectResponse

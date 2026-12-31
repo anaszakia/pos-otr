@@ -31,8 +31,9 @@ class PaymentSettingController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
+        $publicDisk = config('filesystems.public_upload_disk', 'public');
         $qrisPath = $request->hasFile('qris_image')
-            ? $request->file('qris_image')->store('qris', 'public')
+            ? $request->file('qris_image')->store('qris', $publicDisk)
             : null;
 
         PaymentSetting::create([
@@ -63,10 +64,11 @@ class PaymentSettingController extends Controller
         $qrisPath = $paymentSetting->qris_image_path;
 
         if ($request->hasFile('qris_image')) {
+            $publicDisk = config('filesystems.public_upload_disk', 'public');
             if ($qrisPath) {
-                Storage::disk('public')->delete($qrisPath);
+                Storage::disk($publicDisk)->delete($qrisPath);
             }
-            $qrisPath = $request->file('qris_image')->store('qris', 'public');
+            $qrisPath = $request->file('qris_image')->store('qris', $publicDisk);
         }
 
         $paymentSetting->update([
@@ -85,7 +87,7 @@ class PaymentSettingController extends Controller
     public function destroy(PaymentSetting $paymentSetting): RedirectResponse
     {
         if ($paymentSetting->qris_image_path) {
-            Storage::disk('public')->delete($paymentSetting->qris_image_path);
+            Storage::disk(config('filesystems.public_upload_disk', 'public'))->delete($paymentSetting->qris_image_path);
         }
 
         $paymentSetting->delete();
