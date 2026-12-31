@@ -46,9 +46,12 @@ class JastipSessionController extends Controller
             'status' => JastipSessionStatus::Draft,
         ]);
 
+        JastipSession::syncExpiredStatuses();
+        $session->refresh();
+
         return redirect()
             ->route('jastip-sessions.show', $session)
-            ->with('success', 'Sesi jastip berhasil dibuat sebagai draf');
+            ->with('success', 'Sesi jastip berhasil dibuat');
     }
 
     public function update(Request $request, JastipSession $jastipSession): RedirectResponse
@@ -62,6 +65,7 @@ class JastipSessionController extends Controller
         ]);
 
         $jastipSession->update($validated);
+        JastipSession::syncExpiredStatuses();
 
         return back()->with('success', 'Sesi jastip berhasil diperbarui');
     }

@@ -17,6 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class OnSpotOrderController extends Controller
 {
@@ -49,7 +50,7 @@ class OnSpotOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|HttpResponse
     {
         $validated = $request->validate([
             'jastip_session_id' => ['nullable', 'exists:jastip_sessions,id'],
@@ -147,8 +148,7 @@ class OnSpotOrderController extends Controller
             return $order;
         });
 
-        return redirect()
-            ->route('orders.thermal', $order);
+        return Inertia::location(route('orders.thermal', $order));
     }
 
     private function generateOrderNumber(): string

@@ -87,6 +87,15 @@ class JastipSession extends Model
             ->where('status', '!=', JastipSessionStatus::Closed)
             ->where('order_deadline_at', '<=', now())
             ->update(['status' => JastipSessionStatus::Closed]);
+
+        static::query()
+            ->where('status', JastipSessionStatus::Draft)
+            ->where(function ($query): void {
+                $query->whereNull('order_start_at')
+                    ->orWhere('order_start_at', '<=', now());
+            })
+            ->where('order_deadline_at', '>', now())
+            ->update(['status' => JastipSessionStatus::Open]);
     }
 
     public static function paginateForManagement(): LengthAwarePaginator

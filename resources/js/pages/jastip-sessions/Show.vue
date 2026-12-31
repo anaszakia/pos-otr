@@ -272,19 +272,19 @@ const executeDeleteMenu = () => {
                     Edit Sesi
                 </Button>
                 <Button
-                    v-if="session.display_status !== 'open'"
-                    :disabled="session.display_status === 'closed' || session.display_status === 'coming_soon'"
+                    v-if="session.status !== 'open'"
+                    :disabled="session.display_status === 'closed'"
                     :title="
                         session.display_status === 'closed'
                             ? 'Perpanjang batas akhir pemesanan untuk membuka kembali'
-                            : 'Menunggu tanggal mulai pemesanan'
+                            : 'Buka sesi agar dapat menerima pesanan'
                     "
                     @click="openSession"
                 >
                     <LockOpen class="mr-2 h-4 w-4" />
-                    {{ session.display_status === 'closed' ? 'Sesi Berakhir' : 'Coming Soon' }}
+                    Buka Sesi
                 </Button>
-                <Button v-if="session.display_status === 'open'" variant="destructive" @click="closeSession">
+                <Button v-if="session.status === 'open'" variant="destructive" @click="closeSession">
                     <Lock class="mr-2 h-4 w-4" />
                     Tutup Sesi
                 </Button>
