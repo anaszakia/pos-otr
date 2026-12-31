@@ -34,10 +34,13 @@
         .no-print {
             margin-top: 14px;
             text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
         }
         .btn {
             display: inline-block;
-            padding: 6px 14px;
+            padding: 7px 14px;
             background: #000000;
             color: #FFFFFF;
             font-family: sans-serif;
@@ -45,6 +48,7 @@
             border: none;
             border-radius: 4px;
             cursor: pointer;
+            text-decoration: none;
         }
         @media print {
             .no-print { display: none; }
@@ -123,118 +127,15 @@
         Terima kasih!
     </div>
 
-    <div class="no-print" style="display:flex; flex-direction:column; gap:8px;">
-        <button type="button" class="btn" style="background:#059669;" onclick="printViaBluetooth()">
-            Cetak Bluetooth (Thermal)
-        </button>
-        <button type="button" class="btn" onclick="window.print()">Cetak via Browser / Print</button>
-        <a href="{{ url('/on-spot') }}" class="btn" style="background:#57534E; text-decoration:none;">
-            Kembali ke Kasir
-        </a>
-        <p id="bt-status" class="small" style="color:#57534E; margin-top:4px;"></p>
+    <div class="no-print">
+        <button type="button" class="btn" onclick="window.print()">Cetak Struk</button>
+        <a href="{{ url('/on-spot') }}" class="btn" style="background:#57534E;">Kembali ke Kasir</a>
     </div>
 
     <script>
-        const receiptLines = @json([
-            'brand' => 'OTR JASTIP',
-            'session' => $order->session?->name ?? '',
-            'order_number' => $order->order_number,
-            'date' => $order->ordered_at->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
-            'customer' => $order->customer_name,
-            'whatsapp' => $order->customer_whatsapp ?? '',
-            'status' => $order->status->label(),
-            'items' => $order->items->map(fn ($item) => [
-                'name' => $item->item_name,
-                'qty' => $item->quantity,
-                'price' => number_format($item->unit_price, 0, ',', '.'),
-                'subtotal' => number_format($item->subtotal, 0, ',', '.'),
-            ])->values()->all(),
-            'total' => number_format($order->total_amount, 0, ',', '.'),
-            'notes' => $order->notes ?? '',
-        ]);
-
-        async function printViaBluetooth() {
-            const statusEl = document.getElementById('bt-status');
-            if (!navigator.bluetooth) {
-                statusEl.textContent = 'Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome di Android/Desktop atau tombol Cetak via Browser.';
-                return;
-            }
-
-            try {
-                statusEl.textContent = 'Mencari printer thermal Bluetooth...';
-                const device = await navigator.bluetooth.requestDevice({
-                    acceptAllDevices: true,
-                    optionalServices: [
-                        '000018f0-0000-1000-8000-00805f9b34fb',
-                        '0000ff00-0000-1000-8000-00805f9b34fb',
-                        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-                    ],
-                });
-
-                statusEl.textContent = 'Menghubungkan ke ' + (device.name || 'printer') + '...';
-                const server = await device.gatt.connect();
-                const services = await server.getPrimaryServices();
-
-                let characteristic = null;
-                for (const service of services) {
-                    const chars = await service.getCharacteristics();
-                    for (const ch of chars) {
-                        if (ch.properties.write || ch.properties.writeWithoutResponse) {
-                            characteristic = ch;
-                            break;
-                        }
-                    }
-                    if (characteristic) break;
-                }
-
-                if (!characteristic) {
-                    throw new Error('Karakteristik tulis printer tidak ditemukan.');
-                }
-
-                const sep = '--------------------------------\n';
-                let text = '';
-                text += '\x1B\x40'; // Init printer
-                text += '\x1B\x61\x01'; // Center
-                text += '\x1B\x45\x01' + receiptLines.brand + '\n\x1B\x45\x00';
-                text += 'Struk Pesanan\n';
-                if (receiptLines.session) text += receiptLines.session + '\n';
-                text += sep;
-                text += '\x1B\x61\x00'; // Left
-                text += 'No   : ' + receiptLines.order_number + '\n';
-                text += 'Tgl  : ' + receiptLines.date + '\n';
-                text += 'Nama : ' + receiptLines.customer + '\n';
-                if (receiptLines.whatsapp) text += 'WA   : ' + receiptLines.whatsapp + '\n';
-                text += 'Stat : ' + receiptLines.status + '\n';
-                text += sep;
-                for (const item of receiptLines.items) {
-                    text += item.name + '\n';
-                    text += item.qty + ' x ' + item.price + ' = Rp ' + item.subtotal + '\n';
-                }
-                text += sep;
-                text += '\x1B\x45\x01TOTAL: Rp ' + receiptLines.total + '\n\x1B\x45\x00';
-                if (receiptLines.notes) {
-                    text += sep + 'Cat: ' + receiptLines.notes + '\n';
-                }
-                text += sep;
-                text += '\x1B\x61\x01Ambil sendiri di lokasi penjual\nTerima kasih!\n\n\n\n';
-
-                const encoder = new TextEncoder();
-                const data = encoder.encode(text);
-                const chunkSize = 100;
-                for (let i = 0; i < data.length; i += chunkSize) {
-                    const chunk = data.slice(i, i + chunkSize);
-                    if (characteristic.properties.writeWithoutResponse) {
-                        await characteristic.writeValueWithoutResponse(chunk);
-                    } else {
-                        await characteristic.writeValue(chunk);
-                    }
-                }
-
-                statusEl.textContent = 'Struk berhasil dikirim ke ' + (device.name || 'printer') + '!';
-            } catch (err) {
-                statusEl.textContent = 'Gagal cetak Bluetooth: ' + (err?.message || err);
-            }
-        }
+        window.addEventListener('load', () => {
+            setTimeout(() => window.print(), 250);
+        });
     </script>
 </body>
 </html>
