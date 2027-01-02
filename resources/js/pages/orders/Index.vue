@@ -112,23 +112,32 @@ const startQrScanner = async () => {
     await nextTick();
     try {
         html5QrCode = new Html5Qrcode('qr-reader');
-        await html5QrCode.start(
-            { facingMode: 'environment' },
-            { fps: 10, qrbox: { width: 230, height: 230 } },
-            async (decodedText) => {
-                const code = decodedText.trim();
-                await stopQrScanner();
-                scanOpen.value = false;
-                filterForm.search = code;
-                toast.success(`QR terbaca: ${code}`);
-                applyFilters();
-            },
-            () => {
-                // ignore frame decode misses
-            },
-        );
-    } catch {
-        scanError.value = 'Tidak dapat mengakses kamera. Pastikan izin kamera aktif dan halaman menggunakan HTTPS.';
+        const config = { fps: 10, qrbox: { width: 230, height: 230 } };
+        const onSuccess = async (decodedText: string) => {
+            const code = decodedText.trim();
+            await stopQrScanner();
+            scanOpen.value = false;
+            filterForm.search = code;
+            toast.success(`QR terbaca: ${code}`);
+            applyFilters();
+        };
+        const onFailure = () => {
+            // ignore frame decode misses
+        };
+
+        try {
+            await html5QrCode.start({ facingMode: 'environment' }, config, onSuccess, onFailure);
+        } catch {
+            const cameras = await Html5Qrcode.getCameras();
+            if (cameras.length > 0) {
+                await html5QrCode.start(cameras[0].id, config, onSuccess, onFailure);
+            } else {
+                await html5QrCode.start({ facingMode: 'user' }, config, onSuccess, onFailure);
+            }
+        }
+    } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        scanError.value = `Tidak dapat mengakses kamera. Pastikan izin kamera diizinkan di browser.${message ? ` (${message})` : ''}`;
     }
 };
 
