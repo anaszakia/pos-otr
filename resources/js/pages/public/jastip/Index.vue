@@ -46,16 +46,16 @@ onBeforeUnmount(() => {
 });
 
 const formatDateTime = (value: string): string => {
-    return new Intl.DateTimeFormat('id-ID', {
+    return `${new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
-    }).format(new Date(value));
+    }).format(new Date(value))} WIB`;
 };
 </script>
 
 <template>
-    <div class="relative min-h-screen overflow-hidden bg-[#FAF9F6] text-stone-900 selection:bg-emerald-200 selection:text-emerald-950">
+    <div class="relative flex min-h-screen flex-col overflow-hidden bg-[#FAF9F6] text-stone-900 selection:bg-emerald-200 selection:text-emerald-950">
         <Head title="OTR DIMAS ZAENAL — Pesan Makanan Terjadwal" />
 
         <!-- Animated ambient background blobs -->
@@ -66,8 +66,8 @@ const formatDateTime = (value: string): string => {
             <div class="bg-grid absolute inset-0 opacity-[0.35]" />
         </div>
 
-        <!-- Floating animated glass navbar -->
-        <div class="sticky top-0 z-30 px-3 pt-3 transition-all duration-300 sm:px-6 sm:pt-4">
+        <!-- Fixed floating animated glass navbar -->
+        <div class="fixed inset-x-0 top-0 z-30 px-3 pt-3 transition-all duration-300 sm:px-6 sm:pt-4">
             <header
                 class="nav-float mx-auto flex items-center justify-between rounded-full border border-stone-200/80 bg-white/80 backdrop-blur-xl transition-all duration-500 ease-out"
                 :class="
@@ -110,7 +110,7 @@ const formatDateTime = (value: string): string => {
             </header>
         </div>
 
-        <main class="relative z-10 mx-auto max-w-5xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
+        <main class="relative z-10 mx-auto w-full max-w-5xl flex-1 space-y-12 px-4 pt-24 pb-12 sm:px-6 sm:pt-28 sm:pb-16">
             <!-- Hero -->
             <section class="mx-auto max-w-2xl space-y-5 text-center">
                 <div class="animate-fade-up inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-4 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm backdrop-blur">
@@ -228,6 +228,18 @@ const formatDateTime = (value: string): string => {
                                     : 'border-stone-200/80 bg-stone-200/40'
                             "
                         >
+                            <div v-if="session.order_start_at" class="flex items-center gap-3 text-stone-600">
+                                <div
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                                    :class="session.display_status === 'open' ? 'bg-teal-100 text-teal-600' : 'bg-stone-200 text-stone-500'"
+                                >
+                                    <Sparkles class="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Open Order</p>
+                                    <p class="font-semibold text-stone-800">{{ formatDateTime(session.order_start_at) }}</p>
+                                </div>
+                            </div>
                             <div class="flex items-center gap-3 text-stone-600">
                                 <div
                                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
@@ -236,7 +248,7 @@ const formatDateTime = (value: string): string => {
                                     <Clock class="h-4 w-4" />
                                 </div>
                                 <div>
-                                    <p class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Batas Order</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Close Order</p>
                                     <p class="font-semibold text-stone-800">{{ formatDateTime(session.order_deadline_at) }}</p>
                                 </div>
                             </div>
@@ -370,6 +382,10 @@ const formatDateTime = (value: string): string => {
                 </div>
             </section>
         </main>
+
+        <footer class="relative z-10 mt-auto border-t border-stone-200/70 bg-white/50 py-6 text-center text-xs text-stone-500 backdrop-blur">
+            © 2027 <span class="font-bold text-stone-700">ANAS WEB DEV</span>. All rights reserved.
+        </footer>
     </div>
 </template>
 

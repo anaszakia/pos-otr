@@ -63,11 +63,11 @@ const formatCurrency = (amount: number): string => {
 };
 
 const formatDateTime = (value: string): string => {
-    return new Intl.DateTimeFormat('id-ID', {
+    return `${new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
-    }).format(new Date(value));
+    }).format(new Date(value))} WIB`;
 };
 
 const downloadReceiptJpg = async () => {
@@ -263,6 +263,9 @@ const downloadReceiptJpg = async () => {
     ctx.fillStyle = '#6B7280';
     ctx.font = '12.5px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillText('Terima kasih telah memesan di OTR DIMAS ZAENAL.', width / 2, y);
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#9CA3AF';
+    ctx.fillText('© 2027 ANAS WEB DEV', width / 2, y + 20);
 
     const link = document.createElement('a');
     link.download = `bukti-pesanan-${order.order_number}.jpg`;
@@ -272,10 +275,10 @@ const downloadReceiptJpg = async () => {
 </script>
 
 <template>
-    <div class="min-h-screen overflow-x-hidden bg-[#FAF9F6] px-4 py-10 text-stone-900 sm:py-16">
+    <div class="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF9F6] text-stone-900">
         <Head :title="`Konfirmasi Pesanan ${order.order_number}`" />
 
-        <div class="mx-auto max-w-xl space-y-5">
+        <div class="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-10 sm:py-16">
             <div class="rounded-3xl border border-stone-200/80 bg-white p-6 text-center shadow-xl shadow-stone-900/5 sm:p-8">
                 <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                     <CheckCircle2 class="h-9 w-9" />
@@ -376,5 +379,9 @@ const downloadReceiptJpg = async () => {
                 </div>
             </div>
         </div>
+
+        <footer class="mt-auto border-t border-stone-200/70 bg-white/50 py-6 text-center text-xs text-stone-500">
+            © 2027 <span class="font-bold text-stone-700">ANAS WEB DEV</span>. All rights reserved.
+        </footer>
     </div>
 </template>

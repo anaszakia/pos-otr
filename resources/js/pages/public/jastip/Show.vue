@@ -67,6 +67,7 @@ const form = useForm({
     customer_whatsapp: '',
     customer_address: '',
     notes: '',
+    website: '',
     proof: null as File | null,
     items: [] as Array<{ session_menu_id: number; quantity: number }>,
 });
@@ -80,11 +81,11 @@ const formatCurrency = (amount: number): string => {
 };
 
 const formatDateTime = (value: string): string => {
-    return new Intl.DateTimeFormat('id-ID', {
+    return `${new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
-    }).format(new Date(value));
+    }).format(new Date(value))} WIB`;
 };
 
 const maxStock = (menu: SessionMenu): number => {
@@ -156,7 +157,7 @@ const submit = () => {
 </script>
 
 <template>
-    <div class="relative min-h-screen w-full overflow-x-hidden bg-[#FAF9F6] pb-28 text-stone-900 lg:pb-12">
+    <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#FAF9F6] text-stone-900">
         <Head :title="`Pesan - ${session.name}`" />
 
         <!-- Sticky header -->
@@ -177,7 +178,7 @@ const submit = () => {
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-4xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
+        <main class="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 pt-5 pb-28 sm:px-6 sm:pt-8 lg:pb-12">
             <!-- Session Info Banner -->
             <section class="w-full rounded-3xl border border-stone-200/80 bg-white p-4 shadow-sm sm:p-6">
                 <div class="space-y-1.5">
@@ -210,6 +211,11 @@ const submit = () => {
             </section>
 
             <form class="grid w-full gap-6 lg:grid-cols-5" @submit.prevent="submit">
+                <!-- Honeypot anti-bot field (hidden from real users) -->
+                <div class="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0" aria-hidden="true">
+                    <label for="website">Website</label>
+                    <input id="website" v-model="form.website" type="text" name="website" tabindex="-1" autocomplete="off" />
+                </div>
                 <!-- Menu List -->
                 <section class="w-full min-w-0 space-y-3 lg:col-span-3">
                     <div class="flex items-center justify-between px-1">
@@ -474,6 +480,10 @@ const submit = () => {
                 </div>
             </form>
         </main>
+
+        <footer class="mt-auto border-t border-stone-200/70 bg-white/50 py-6 text-center text-xs text-stone-500">
+            © 2027 <span class="font-bold text-stone-700">ANAS WEB DEV</span>. All rights reserved.
+        </footer>
 
         <!-- Mobile sticky summary bar -->
         <div

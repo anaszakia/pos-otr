@@ -20,10 +20,10 @@ Route::get('/', [PublicJastipOrderController::class, 'index'])->name('home');
 Route::prefix('jastip')->name('jastip.')->group(function () {
     Route::get('/', [PublicJastipOrderController::class, 'index'])->name('index');
     Route::get('pesan/{jastipSession}', [PublicJastipOrderController::class, 'show'])->name('show');
-    Route::post('pesan/{jastipSession}', [PublicJastipOrderController::class, 'store'])->name('store')->middleware('throttle:10,1');
+    Route::post('pesan/{jastipSession}', [PublicJastipOrderController::class, 'store'])->name('store')->middleware('throttle:jastip-order');
     Route::get('konfirmasi/{orderNumber}', [PublicJastipOrderController::class, 'confirmation'])->name('confirmation');
     Route::get('konfirmasi/{orderNumber}/bukti', [PublicJastipOrderController::class, 'receipt'])->name('receipt');
-    Route::get('cek-pesanan', [PublicJastipOrderController::class, 'track'])->name('track')->middleware('throttle:20,1');
+    Route::get('cek-pesanan', [PublicJastipOrderController::class, 'track'])->name('track')->middleware('throttle:jastip-track');
     Route::get('qris/{paymentSetting}/download', [PublicJastipOrderController::class, 'downloadQris'])->name('qris.download');
 });
 

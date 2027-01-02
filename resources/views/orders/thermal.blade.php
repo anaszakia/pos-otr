@@ -153,7 +153,8 @@
 
     <div class="center small">
         Ambil sendiri di lokasi penjual<br>
-        Terima kasih!
+        Terima kasih!<br>
+        <span style="font-size: 8.5px;">© 2027 ANAS WEB DEV</span>
     </div>
     </div>
     </div>

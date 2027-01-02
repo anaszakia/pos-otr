@@ -70,6 +70,10 @@ class PublicJastipOrderController extends Controller
 
     public function store(Request $request, JastipSession $jastipSession): RedirectResponse
     {
+        if ($request->filled('website')) {
+            abort(422, 'Permintaan tidak valid.');
+        }
+
         if (! $jastipSession->isAcceptingOrders()) {
             throw ValidationException::withMessages([
                 'session' => 'Sesi jastip ini sudah ditutup atau melewati batas pemesanan.',
