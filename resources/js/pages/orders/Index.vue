@@ -111,6 +111,15 @@ const startQrScanner = async () => {
     scanError.value = '';
     await nextTick();
     try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            scanError.value = 'Browser ini tidak mendukung akses kamera.';
+            return;
+        }
+
+        // Explicitly request permission so the browser shows the native "Allow Camera" prompt
+        const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        tempStream.getTracks().forEach((track) => track.stop());
+
         html5QrCode = new Html5Qrcode('qr-reader');
         const config = { fps: 10, qrbox: { width: 230, height: 230 } };
         const onSuccess = async (decodedText: string) => {
