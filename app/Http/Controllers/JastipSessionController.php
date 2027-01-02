@@ -39,6 +39,7 @@ class JastipSessionController extends Controller
             'order_start_at' => ['nullable', 'date', 'before_or_equal:order_deadline_at'],
             'order_deadline_at' => ['required', 'date', 'before_or_equal:scheduled_at'],
             'description' => ['nullable', 'string'],
+            'pickup_location' => ['nullable', 'string', 'max:255'],
         ]);
 
         $session = JastipSession::create([
@@ -62,6 +63,7 @@ class JastipSessionController extends Controller
             'order_start_at' => ['nullable', 'date', 'before_or_equal:order_deadline_at'],
             'order_deadline_at' => ['required', 'date', 'before_or_equal:scheduled_at'],
             'description' => ['nullable', 'string'],
+            'pickup_location' => ['nullable', 'string', 'max:255'],
         ]);
 
         $jastipSession->update($validated);

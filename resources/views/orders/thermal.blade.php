@@ -10,6 +10,7 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
+            position: relative;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 11px;
             line-height: 1.4;
@@ -18,6 +19,29 @@
             width: 54mm;
             margin: 0 auto;
             padding: 4px 2px;
+        }
+        .receipt-wrap {
+            position: relative;
+            overflow: hidden;
+        }
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-32deg);
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: rgba(0, 0, 0, 0.14);
+            border: 2px solid rgba(0, 0, 0, 0.14);
+            padding: 3px 8px;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .receipt-content {
+            position: relative;
+            z-index: 1;
         }
         .center { text-align: center; }
         .right { text-align: right; }
@@ -57,8 +81,11 @@
     </style>
 </head>
 <body>
+    <div class="receipt-wrap">
+    <div class="watermark">SUDAH DIAMBIL</div>
+    <div class="receipt-content">
     <div class="center">
-        <div class="brand">OTR JASTIP</div>
+        <div class="brand">OTR DIMAS ZAENAL</div>
         <div class="small">Struk Pesanan</div>
         @if ($order->session)
             <div class="small">{{ $order->session->name }}</div>
@@ -86,10 +113,12 @@
             <td class="right">{{ $order->customer_whatsapp }}</td>
         </tr>
         @endif
+        @if ($order->customer_address)
         <tr>
-            <td>Status</td>
-            <td class="right">{{ $order->status->label() }}</td>
+            <td>Alamat</td>
+            <td class="right">{{ $order->customer_address }}</td>
         </tr>
+        @endif
     </table>
 
     <div class="divider"></div>
@@ -125,6 +154,8 @@
     <div class="center small">
         Ambil sendiri di lokasi penjual<br>
         Terima kasih!
+    </div>
+    </div>
     </div>
 
     <div class="no-print">

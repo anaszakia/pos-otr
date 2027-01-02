@@ -112,7 +112,7 @@
         <table class="header-table">
             <tr>
                 <td>
-                    <div class="brand">OTR Jastip</div>
+                    <div class="brand">OTR DIMAS ZAENAL</div>
                     <div class="tagline">Layanan Pemesanan Makanan Terjadwal</div>
                 </td>
                 <td>
@@ -206,7 +206,7 @@
         <div class="footer">
             <strong>Pengambilan dilakukan sendiri di lokasi penjual.</strong><br>
             Mohon tunjukkan bukti pesanan PDF ini saat mengambil pesanan.<br>
-            Terima kasih telah mempercayakan pesanan Anda kepada <strong>OTR Jastip</strong>.
+            Terima kasih telah mempercayakan pesanan Anda kepada <strong>OTR DIMAS ZAENAL</strong>.
         </div>
     </div>
 </body>

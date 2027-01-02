@@ -26,6 +26,7 @@ class JastipSession extends Model
         'order_start_at',
         'order_deadline_at',
         'description',
+        'pickup_location',
         'status',
         'created_by',
         'updated_by',

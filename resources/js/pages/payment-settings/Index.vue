@@ -211,7 +211,7 @@ const executeDelete = () => {
 
                     <div class="space-y-2">
                         <Label for="name">{{ form.type === 'bank' ? 'Nama Bank / E-Wallet' : 'Nama QRIS' }}</Label>
-                        <Input id="name" v-model="form.name" :placeholder="form.type === 'bank' ? 'Contoh: BCA / SeaBank' : 'Contoh: QRIS OTR Jastip'" required />
+                        <Input id="name" v-model="form.name" :placeholder="form.type === 'bank' ? 'Contoh: BCA / SeaBank' : 'Contoh: QRIS OTR DIMAS ZAENAL'" required />
                         <InputError :message="form.errors.name" />
                     </div>
 

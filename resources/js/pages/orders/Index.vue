@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Download, Eye, FileText, Minus, Plus, Printer, Search, ShoppingBag, UtensilsCrossed } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { ArrowLeft, Download, Eye, FileText, Minus, Plus, Printer, ScanLine, Search, ShoppingBag, UtensilsCrossed } from '@lucide/vue';
+import { Html5Qrcode } from 'html5-qrcode';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
@@ -86,6 +87,65 @@ const filterForm = reactive({
     source: props.filters.source ?? '',
     status: props.filters.status ?? '',
     session_id: props.filters.session_id ?? '',
+});
+
+const scanOpen = ref(false);
+const scanError = ref('');
+let html5QrCode: Html5Qrcode | null = null;
+
+const stopQrScanner = async () => {
+    if (html5QrCode) {
+        try {
+            if (html5QrCode.isScanning) {
+                await html5QrCode.stop();
+            }
+            html5QrCode.clear();
+        } catch {
+            // ignore cleanup errors
+        }
+        html5QrCode = null;
+    }
+};
+
+const startQrScanner = async () => {
+    scanError.value = '';
+    await nextTick();
+    try {
+        html5QrCode = new Html5Qrcode('qr-reader');
+        await html5QrCode.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 230, height: 230 } },
+            async (decodedText) => {
+                const code = decodedText.trim();
+                await stopQrScanner();
+                scanOpen.value = false;
+                filterForm.search = code;
+                toast.success(`QR terbaca: ${code}`);
+                applyFilters();
+            },
+            () => {
+                // ignore frame decode misses
+            },
+        );
+    } catch {
+        scanError.value = 'Tidak dapat mengakses kamera. Pastikan izin kamera aktif dan halaman menggunakan HTTPS.';
+    }
+};
+
+const openQrScanner = () => {
+    scanOpen.value = true;
+};
+
+watch(scanOpen, (open) => {
+    if (open) {
+        startQrScanner();
+    } else {
+        stopQrScanner();
+    }
+});
+
+onBeforeUnmount(() => {
+    stopQrScanner();
 });
 
 const statusLabels: Record<string, string> = {
@@ -262,6 +322,10 @@ const updateOrderStatus = (order: Order, event: Event) => {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <Button variant="outline" @click="openQrScanner">
+                    <ScanLine class="mr-2 h-4 w-4" />
+                    Scan QR
+                </Button>
                 <Button v-if="selectedSession" @click="openManualModal">
                     <Plus class="mr-2 h-4 w-4" />
                     Pesanan Manual
@@ -614,6 +678,31 @@ const updateOrderStatus = (order: Order, event: Event) => {
                         class="mx-auto max-h-[65vh] w-auto rounded object-contain"
                     />
                 </div>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="scanOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Scan QR Bukti Pesanan</DialogTitle>
+                    <DialogDescription>
+                        Arahkan kamera ke QR code pada bukti pesanan pembeli untuk mencari pesanan secara otomatis.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="overflow-hidden rounded-lg border bg-black/5">
+                    <div id="qr-reader" class="min-h-[260px] w-full" />
+                </div>
+
+                <p v-if="scanError" class="text-sm text-destructive">
+                    {{ scanError }}
+                </p>
+
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline">Tutup</Button>
+                    </DialogClose>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     </div>

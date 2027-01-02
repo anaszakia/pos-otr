@@ -30,6 +30,7 @@ interface JastipSession {
     order_start_at: string | null;
     order_deadline_at: string;
     description: string | null;
+    pickup_location: string | null;
     status: SessionStatus;
     display_status: 'open' | 'coming_soon' | 'closed';
     menus_count: number;
@@ -49,6 +50,7 @@ const form = useForm({
     scheduled_at: '',
     order_start_at: '',
     order_deadline_at: '',
+    pickup_location: '',
     description: '',
 });
 
@@ -145,6 +147,7 @@ const executeDelete = () => {
                     <thead class="border-b bg-muted/50 text-left">
                         <tr>
                             <th class="px-4 py-3 font-medium">Nama Sesi</th>
+                            <th class="px-4 py-3 font-medium">Alamat Pengambilan</th>
                             <th class="px-4 py-3 font-medium">Jadwal Sesi</th>
                             <th class="px-4 py-3 font-medium">Batas Order</th>
                             <th class="px-4 py-3 font-medium">Menu</th>
@@ -155,7 +158,7 @@ const executeDelete = () => {
                     </thead>
                     <tbody class="divide-y">
                         <tr v-if="sessions.data.length === 0">
-                            <td colspan="7" class="px-4 py-10 text-center text-muted-foreground">
+                            <td colspan="8" class="px-4 py-10 text-center text-muted-foreground">
                                 <CalendarDays class="mx-auto mb-2 h-8 w-8 opacity-50" />
                                 Belum ada sesi jastip. Klik <strong>Buat Sesi</strong> untuk memulai.
                             </td>
@@ -165,6 +168,9 @@ const executeDelete = () => {
                                 <Link :href="`/jastip-sessions/${session.id}`" class="hover:underline">
                                     {{ session.name }}
                                 </Link>
+                            </td>
+                            <td class="max-w-[200px] truncate px-4 py-3 text-muted-foreground" :title="session.pickup_location ?? ''">
+                                {{ session.pickup_location || '-' }}
                             </td>
                             <td class="px-4 py-3 text-muted-foreground">
                                 {{ formatDateTime(session.scheduled_at) }}
@@ -240,6 +246,12 @@ const executeDelete = () => {
                         <Label for="scheduled_at">Jadwal Sesi / Pengambilan</Label>
                         <Input id="scheduled_at" v-model="form.scheduled_at" type="datetime-local" required />
                         <InputError :message="form.errors.scheduled_at" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <Label for="pickup_location">Tempat Pengambilan (Opsional)</Label>
+                        <Input id="pickup_location" v-model="form.pickup_location" placeholder="Contoh: Alun-alun Pati / Depan Pasar" />
+                        <InputError :message="form.errors.pickup_location" />
                     </div>
 
                     <div class="space-y-2">

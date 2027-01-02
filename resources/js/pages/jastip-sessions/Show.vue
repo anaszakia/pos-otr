@@ -40,6 +40,7 @@ interface JastipSession {
     order_start_at: string | null;
     order_deadline_at: string;
     description: string | null;
+    pickup_location: string | null;
     status: SessionStatus;
     display_status: 'open' | 'coming_soon' | 'closed';
     menus: SessionMenu[];
@@ -67,6 +68,7 @@ const sessionForm = useForm({
     scheduled_at: toDateTimeLocal(props.session.scheduled_at),
     order_start_at: props.session.order_start_at ? toDateTimeLocal(props.session.order_start_at) : '',
     order_deadline_at: toDateTimeLocal(props.session.order_deadline_at),
+    pickup_location: props.session.pickup_location ?? '',
     description: props.session.description ?? '',
 });
 
@@ -125,6 +127,7 @@ const openEditSession = () => {
     sessionForm.scheduled_at = toDateTimeLocal(props.session.scheduled_at);
     sessionForm.order_start_at = props.session.order_start_at ? toDateTimeLocal(props.session.order_start_at) : '';
     sessionForm.order_deadline_at = toDateTimeLocal(props.session.order_deadline_at);
+    sessionForm.pickup_location = props.session.pickup_location ?? '';
     sessionForm.description = props.session.description ?? '';
     sessionForm.clearErrors();
     isEditSessionOpen.value = true;
@@ -414,6 +417,16 @@ const executeDeleteMenu = () => {
                         <Label for="edit_scheduled_at">Jadwal Sesi</Label>
                         <Input id="edit_scheduled_at" v-model="sessionForm.scheduled_at" type="datetime-local" required />
                         <InputError :message="sessionForm.errors.scheduled_at" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <Label for="edit_pickup_location">Tempat Pengambilan / Alamat Lengkap</Label>
+                        <Input
+                            id="edit_pickup_location"
+                            v-model="sessionForm.pickup_location"
+                            placeholder="Contoh: Alun-alun Pati, Jl. P. Sudirman No. 1"
+                        />
+                        <InputError :message="sessionForm.errors.pickup_location" />
                     </div>
 
                     <div class="space-y-2">

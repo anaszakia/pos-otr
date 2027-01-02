@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Check, CheckCircle2, Clock, Copy, Download, ShoppingBag } from '@lucide/vue';
+import QRCode from 'qrcode';
 import { ref } from 'vue';
 
 interface OrderItem {
@@ -16,6 +17,7 @@ interface Order {
     order_number: string;
     customer_name: string;
     customer_whatsapp: string | null;
+    customer_address: string | null;
     total_amount: number;
     status: string;
     ordered_at: string;
@@ -24,6 +26,7 @@ interface Order {
         id: number;
         name: string;
         scheduled_at: string;
+        pickup_location?: string | null;
     } | null;
     items: OrderItem[];
 }
@@ -67,19 +70,37 @@ const formatDateTime = (value: string): string => {
     }).format(new Date(value));
 };
 
-const downloadReceiptJpg = () => {
+const downloadReceiptJpg = async () => {
     const order = props.order;
     const width = 720;
     const padX = 56;
     const lineHeight = 34;
+
+    // Generate QR code canvas containing the order number
+    const qrCanvas = document.createElement('canvas');
+    await QRCode.toCanvas(qrCanvas, order.order_number, {
+        width: 148,
+        margin: 1,
+        color: {
+            dark: '#111827',
+            light: '#FFFFFF',
+        },
+    });
 
     // Pre-calculate exact height so nothing ever overlaps or clips
     const rows: Array<[string, string]> = [['Pemesan', order.customer_name]];
     if (order.customer_whatsapp) {
         rows.push(['WhatsApp', order.customer_whatsapp]);
     }
+    if (order.customer_address) {
+        rows.push(['Alamat', order.customer_address]);
+    }
     if (order.session) {
         rows.push(['Sesi', order.session.name]);
+        rows.push(['Tanggal Ambil', formatDateTime(order.session.scheduled_at)]);
+        if (order.session.pickup_location) {
+            rows.push(['Tempat Ambil', order.session.pickup_location]);
+        }
     }
     rows.push(['Waktu Order', formatDateTime(order.ordered_at)]);
 
@@ -88,8 +109,9 @@ const downloadReceiptJpg = () => {
     const itemsHeight = 46 + order.items.length * lineHeight + 24;
     const totalHeight = 56;
     const notesHeight = order.notes ? 56 : 0;
+    const qrHeight = 190;
     const footerHeight = 96;
-    const height = 48 + headerHeight + infoHeight + itemsHeight + totalHeight + notesHeight + footerHeight;
+    const height = 48 + headerHeight + infoHeight + itemsHeight + totalHeight + notesHeight + qrHeight + footerHeight;
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -103,6 +125,18 @@ const downloadReceiptJpg = () => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, width, height);
 
+    // Subtle diagonal watermark
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-0.42);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(17, 24, 39, 0.06)';
+    ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('BUKTI PESANAN', 0, -14);
+    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('BUKAN NOTA PEMBELIAN', 0, 18);
+    ctx.restore();
+
     // Subtle outer border
     ctx.strokeStyle = '#E5E7EB';
     ctx.lineWidth = 2;
@@ -112,7 +146,7 @@ const downloadReceiptJpg = () => {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#111827';
     ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText('OTR JASTIP', width / 2, 86);
+    ctx.fillText('OTR DIMAS ZAENAL', width / 2, 86);
 
     ctx.fillStyle = '#6B7280';
     ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -210,15 +244,25 @@ const downloadReceiptJpg = () => {
         y += 28;
     }
 
-    // Footer
-    y += 24;
+    // QR Code section
+    y += 18;
     drawDivider(y);
-    y += 32;
+    y += 22;
+    ctx.drawImage(qrCanvas, (width - qrCanvas.width) / 2, y);
+    y += qrCanvas.height + 20;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#B91C1C';
+    ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('WAJIB DITUNJUKKAN KE KASIR SAAT PENGAMBILAN BARANG.', width / 2, y);
+
+    // Footer
+    y += 26;
+    drawDivider(y);
+    y += 30;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#6B7280';
     ctx.font = '12.5px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText('Tunjukkan bukti pesanan ini saat pengambilan di lokasi penjual.', width / 2, y);
-    ctx.fillText('Terima kasih telah memesan di OTR Jastip.', width / 2, y + 20);
+    ctx.fillText('Terima kasih telah memesan di OTR DIMAS ZAENAL.', width / 2, y);
 
     const link = document.createElement('a');
     link.download = `bukti-pesanan-${order.order_number}.jpg`;
@@ -283,6 +327,10 @@ const downloadReceiptJpg = () => {
                         <span class="text-xs text-stone-400">Sesi</span>
                         <p class="font-semibold text-stone-900">{{ order.session.name }}</p>
                     </div>
+                    <div v-if="order.session?.pickup_location">
+                        <span class="text-xs text-stone-400">Tempat Pengambilan</span>
+                        <p class="font-semibold text-stone-900">{{ order.session.pickup_location }}</p>
+                    </div>
                     <div>
                         <span class="text-xs text-stone-400">Waktu Order</span>
                         <p class="font-semibold text-stone-900">{{ formatDateTime(order.ordered_at) }}</p>
@@ -306,6 +354,9 @@ const downloadReceiptJpg = () => {
                 </p>
 
                 <div class="space-y-2.5 pt-2">
+                    <p class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center text-xs font-bold leading-relaxed text-red-700 sm:text-sm">
+                        ⚠️ WAJIB download atau simpan bukti pesanan ini dan tunjukkan ke kasir saat pengambilan barang.
+                    </p>
                     <button
                         type="button"
                         class="flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-stone-800 active:scale-[0.98]"

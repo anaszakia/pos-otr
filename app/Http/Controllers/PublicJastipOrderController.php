@@ -37,6 +37,7 @@ class PublicJastipOrderController extends Controller
                     'order_start_at' => $session->order_start_at,
                     'order_deadline_at' => $session->order_deadline_at,
                     'description' => $session->description,
+                    'pickup_location' => $session->pickup_location,
                     'menus_count' => $session->menus_count,
                     'display_status' => $session->display_status,
                 ];
@@ -177,7 +178,7 @@ class PublicJastipOrderController extends Controller
     {
         $order = Order::query()
             ->where('order_number', $orderNumber)
-            ->with(['session:id,name,scheduled_at', 'items'])
+            ->with(['session:id,name,scheduled_at,pickup_location', 'items'])
             ->firstOrFail();
 
         return Inertia::render('public/jastip/Confirmation', [
@@ -189,7 +190,7 @@ class PublicJastipOrderController extends Controller
     {
         $order = Order::query()
             ->where('order_number', $orderNumber)
-            ->with(['session:id,name,scheduled_at', 'items', 'payments'])
+            ->with(['session:id,name,scheduled_at,pickup_location', 'items', 'payments'])
             ->firstOrFail();
 
         return Pdf::loadView('orders.receipt', ['order' => $order])
@@ -207,7 +208,7 @@ class PublicJastipOrderController extends Controller
             $order = Order::query()
                 ->where('order_number', $code)
                 ->with([
-                    'session:id,name,scheduled_at',
+                    'session:id,name,scheduled_at,pickup_location',
                     'items',
                     'statusHistories' => fn ($query) => $query
                         ->select(['id', 'order_id', 'from_status', 'to_status', 'notes', 'changed_at'])

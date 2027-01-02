@@ -12,6 +12,7 @@ import {
     Upload,
     UtensilsCrossed,
 } from '@lucide/vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface JastipSession {
     id: number;
@@ -20,6 +21,7 @@ interface JastipSession {
     order_start_at: string | null;
     order_deadline_at: string;
     description: string | null;
+    pickup_location: string | null;
     menus_count: number;
     display_status: 'open' | 'coming_soon' | 'closed';
 }
@@ -27,6 +29,21 @@ interface JastipSession {
 defineProps<{
     sessions: JastipSession[];
 }>();
+
+const isScrolled = ref(false);
+
+const handleScroll = () => {
+    isScrolled.value = window.scrollY > 24;
+};
+
+onMounted(() => {
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', handleScroll);
+});
 
 const formatDateTime = (value: string): string => {
     return new Intl.DateTimeFormat('id-ID', {
@@ -39,7 +56,7 @@ const formatDateTime = (value: string): string => {
 
 <template>
     <div class="relative min-h-screen overflow-hidden bg-[#FAF9F6] text-stone-900 selection:bg-emerald-200 selection:text-emerald-950">
-        <Head title="OTR Jastip — Pesan Makanan Terjadwal" />
+        <Head title="OTR DIMAS ZAENAL — Pesan Makanan Terjadwal" />
 
         <!-- Animated ambient background blobs -->
         <div class="pointer-events-none fixed inset-0 -z-0 overflow-hidden" aria-hidden="true">
@@ -49,49 +66,67 @@ const formatDateTime = (value: string): string => {
             <div class="bg-grid absolute inset-0 opacity-[0.35]" />
         </div>
 
-        <!-- Sticky glass navbar -->
-        <header class="sticky top-0 z-30 border-b border-stone-200/70 bg-[#FAF9F6]/75 backdrop-blur-xl">
-            <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-                <Link href="/" class="group flex items-center gap-3">
+        <!-- Floating animated glass navbar -->
+        <div class="sticky top-0 z-30 px-3 pt-3 transition-all duration-300 sm:px-6 sm:pt-4">
+            <header
+                class="nav-float mx-auto flex items-center justify-between rounded-full border border-stone-200/80 bg-white/80 backdrop-blur-xl transition-all duration-500 ease-out"
+                :class="
+                    isScrolled
+                        ? 'max-w-3xl px-3.5 py-2 shadow-xl shadow-stone-900/10 ring-1 ring-emerald-500/10 sm:px-5'
+                        : 'max-w-5xl px-4 py-2.5 shadow-lg shadow-stone-900/5 sm:px-6 sm:py-3'
+                "
+            >
+                <Link href="/" class="group flex items-center gap-2.5 sm:gap-3">
                     <div
-                        class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3"
+                        class="flex items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6"
+                        :class="isScrolled ? 'h-9 w-9' : 'h-10 w-10'"
                     >
-                        <ShoppingBag class="h-5 w-5" />
+                        <ShoppingBag class="transition-all duration-300" :class="isScrolled ? 'h-4 w-4' : 'h-5 w-5'" />
                     </div>
                     <div class="leading-tight">
-                        <p class="text-base font-extrabold tracking-tight text-stone-900">OTR Jastip</p>
-                        <p class="text-[11px] font-medium text-stone-500">Fresh · Terjadwal · Pickup</p>
+                        <p
+                            class="font-extrabold tracking-tight text-stone-900 transition-all duration-300"
+                            :class="isScrolled ? 'text-sm' : 'text-base'"
+                        >
+                            OTR DIMAS ZAENAL
+                        </p>
+                        <p
+                            v-show="!isScrolled"
+                            class="hidden text-[11px] font-medium text-stone-500 sm:block"
+                        >
+                            Fresh · Terjadwal · Pickup
+                        </p>
                     </div>
                 </Link>
 
                 <div class="flex items-center gap-2">
                     <Link
                         href="/login"
-                        class="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-xs font-semibold text-stone-700 shadow-xs transition hover:border-stone-300 hover:bg-stone-50"
+                        class="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-xs font-semibold text-stone-700 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
                     >
                         Admin / Kasir
                     </Link>
                 </div>
-            </div>
-        </header>
+            </header>
+        </div>
 
-        <main class="relative z-10 mx-auto max-w-5xl space-y-12 px-4 py-12 sm:px-6 sm:py-16">
+        <main class="relative z-10 mx-auto max-w-5xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
             <!-- Hero -->
             <section class="mx-auto max-w-2xl space-y-5 text-center">
                 <div class="animate-fade-up inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-4 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm backdrop-blur">
                     <Sparkles class="h-3.5 w-3.5 animate-pulse text-amber-500" />
-                    Pre-Order Jastip Dibuka
+                    Slot Terbatas · Pesan Sekarang
                 </div>
 
                 <h1 class="animate-fade-up-delay-1 text-4xl font-extrabold tracking-tight text-stone-900 sm:text-6xl">
-                    Pilih Sesi &
+                    Amankan Menu Favoritmu,
                     <span class="bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-500 bg-clip-text text-transparent">
-                        Pesan Favoritmu
+                        Sebelum Kehabisan!
                     </span>
                 </h1>
 
                 <p class="animate-fade-up-delay-2 mx-auto max-w-lg text-sm leading-relaxed text-stone-600 sm:text-base">
-                    Tanpa perlu login. Cukup pilih sesi aktif di bawah, pilih menu pilihanmu, lalu unggah bukti transfer.
+                    Pilih lokasi OTR, tentukan menu favoritmu, bayar &amp; upload bukti bayar — semudah itu untuk amankan pesananmu!
                 </p>
 
                 <div class="animate-fade-up-delay-2 pt-1">
@@ -217,6 +252,18 @@ const formatDateTime = (value: string): string => {
                                     <p class="font-semibold text-stone-800">{{ formatDateTime(session.scheduled_at) }}</p>
                                 </div>
                             </div>
+                            <div v-if="session.pickup_location" class="flex items-center gap-3 text-stone-600">
+                                <div
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                                    :class="session.display_status === 'open' ? 'bg-sky-100 text-sky-600' : 'bg-stone-200 text-stone-500'"
+                                >
+                                    <MapPin class="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Tempat Pengambilan</p>
+                                    <p class="font-semibold text-stone-800">{{ session.pickup_location }}</p>
+                                </div>
+                            </div>
                             <div class="flex items-center gap-3 text-stone-600">
                                 <div
                                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
@@ -332,6 +379,19 @@ const formatDateTime = (value: string): string => {
         linear-gradient(to right, rgba(28, 25, 23, 0.04) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(28, 25, 23, 0.04) 1px, transparent 1px);
     background-size: 36px 36px;
+}
+
+@keyframes navFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+}
+
+.nav-float {
+    animation: navFloat 5s ease-in-out infinite;
+}
+
+.nav-float:hover {
+    animation-play-state: paused;
 }
 
 @keyframes floatSlow {
