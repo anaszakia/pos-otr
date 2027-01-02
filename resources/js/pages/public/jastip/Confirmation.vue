@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { CheckCircle2, Clock, Download, ShoppingBag } from '@lucide/vue';
+import { Check, CheckCircle2, Clock, Copy, Download, ShoppingBag } from '@lucide/vue';
+import { ref } from 'vue';
 
 interface OrderItem {
     id: number;
@@ -31,6 +32,25 @@ const props = defineProps<{
     order: Order;
 }>();
 
+const copied = ref(false);
+
+const copyOrderNumber = async () => {
+    try {
+        await navigator.clipboard.writeText(props.order.order_number);
+    } catch {
+        const input = document.createElement('input');
+        input.value = props.order.order_number;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+    }
+    copied.value = true;
+    setTimeout(() => {
+        copied.value = false;
+    }, 2000);
+};
+
 const formatCurrency = (amount: number): string => {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
@@ -45,6 +65,165 @@ const formatDateTime = (value: string): string => {
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
     }).format(new Date(value));
+};
+
+const downloadReceiptJpg = () => {
+    const order = props.order;
+    const width = 720;
+    const padX = 56;
+    const lineHeight = 34;
+
+    // Pre-calculate exact height so nothing ever overlaps or clips
+    const rows: Array<[string, string]> = [['Pemesan', order.customer_name]];
+    if (order.customer_whatsapp) {
+        rows.push(['WhatsApp', order.customer_whatsapp]);
+    }
+    if (order.session) {
+        rows.push(['Sesi', order.session.name]);
+    }
+    rows.push(['Waktu Order', formatDateTime(order.ordered_at)]);
+
+    const headerHeight = 200;
+    const infoHeight = rows.length * 32 + 30;
+    const itemsHeight = 46 + order.items.length * lineHeight + 24;
+    const totalHeight = 56;
+    const notesHeight = order.notes ? 56 : 0;
+    const footerHeight = 96;
+    const height = 48 + headerHeight + infoHeight + itemsHeight + totalHeight + notesHeight + footerHeight;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        return;
+    }
+
+    // Pure white background
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle outer border
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, width - 48, height - 48);
+
+    // Header
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('OTR JASTIP', width / 2, 86);
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('BUKTI PESANAN', width / 2, 112);
+
+    // Order number box (simple gray border)
+    ctx.strokeStyle = '#D1D5DB';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(padX + 60, 134, width - (padX + 60) * 2, 68);
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('NOMOR PESANAN', width / 2, 158);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(order.order_number, width / 2, 186);
+
+    // Dashed divider helper
+    const drawDivider = (posY: number) => {
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = '#D1D5DB';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX, posY);
+        ctx.lineTo(width - padX, posY);
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    let y = 246;
+    drawDivider(y - 18);
+
+    // Info rows
+    ctx.textAlign = 'left';
+    for (const [label, value] of rows) {
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(label, padX, y);
+
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(value, padX + 140, y);
+        y += 32;
+    }
+
+    y += 6;
+    drawDivider(y);
+    y += 34;
+
+    // Items header
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Rincian Pesanan', padX, y);
+    y += 30;
+
+    // Item rows
+    for (const item of order.items) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#374151';
+        ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(`${item.item_name} × ${item.quantity}`, padX, y);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(formatCurrency(item.subtotal), width - padX, y);
+        y += lineHeight;
+    }
+
+    y += 4;
+    drawDivider(y);
+    y += 34;
+
+    // Total
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('TOTAL', padX, y);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(formatCurrency(order.total_amount), width - padX, y);
+    y += 30;
+
+    // Notes
+    if (order.notes) {
+        y += 12;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(`Catatan: ${order.notes}`, padX, y);
+        y += 28;
+    }
+
+    // Footer
+    y += 24;
+    drawDivider(y);
+    y += 32;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('Tunjukkan bukti pesanan ini saat pengambilan di lokasi penjual.', width / 2, y);
+    ctx.fillText('Terima kasih telah memesan di OTR Jastip.', width / 2, y + 20);
+
+    const link = document.createElement('a');
+    link.download = `bukti-pesanan-${order.order_number}.jpg`;
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.click();
 };
 </script>
 
@@ -66,9 +245,20 @@ const formatDateTime = (value: string): string => {
 
                 <div class="mt-5 inline-flex max-w-full flex-col items-center rounded-2xl border border-stone-200 bg-stone-50 px-6 py-3.5">
                     <span class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Nomor Pesanan</span>
-                    <span class="break-all font-mono text-lg font-extrabold tracking-wider text-stone-900 sm:text-xl">
-                        {{ order.order_number }}
-                    </span>
+                    <div class="mt-0.5 flex items-center gap-2.5">
+                        <span class="break-all font-mono text-lg font-extrabold tracking-wider text-stone-900 sm:text-xl">
+                            {{ order.order_number }}
+                        </span>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900 active:scale-95"
+                            :title="copied ? 'Disalin!' : 'Salin nomor pesanan'"
+                            @click="copyOrderNumber"
+                        >
+                            <Check v-if="copied" class="h-4 w-4 text-emerald-600" />
+                            <Copy v-else class="h-4 w-4" />
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mt-4 flex justify-center">
@@ -116,13 +306,14 @@ const formatDateTime = (value: string): string => {
                 </p>
 
                 <div class="space-y-2.5 pt-2">
-                    <a
-                        :href="`/jastip/konfirmasi/${order.order_number}/bukti`"
-                        class="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98]"
+                    <button
+                        type="button"
+                        class="flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-stone-800 active:scale-[0.98]"
+                        @click="downloadReceiptJpg"
                     >
                         <Download class="h-4 w-4" />
-                        Download Bukti Pesanan (PDF)
-                    </a>
+                        Download Bukti Pesanan (JPG)
+                    </button>
 
                     <Link
                         href="/"

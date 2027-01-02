@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, Download, Eye, FileText, Printer, Search, ShoppingBag } from '@lucide/vue';
-import { reactive, ref } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, Download, Eye, FileText, Minus, Plus, Printer, Search, ShoppingBag, UtensilsCrossed } from '@lucide/vue';
+import { computed, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import InputError from '@/components/InputError.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { PaginatedCollection } from '@/types/pagination';
 
 interface NextStatus {
@@ -47,6 +51,15 @@ interface SessionOption {
     name: string;
 }
 
+interface MenuOption {
+    id: number;
+    name: string;
+    image_url: string | null;
+    price: number;
+    is_stock_limited: boolean;
+    stock_quantity: number | null;
+}
+
 interface MenuStat {
     id: number;
     name: string;
@@ -57,6 +70,7 @@ const props = defineProps<{
     orders: PaginatedCollection<Order>;
     sessions: SessionOption[];
     selectedSession?: { id: number; name: string; status: string } | null;
+    sessionMenus: MenuOption[];
     menuStats: MenuStat[];
     totalReceivedAmount: number;
     filters: {
@@ -109,6 +123,68 @@ const formatDateTime = (value: string): string => {
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
     }).format(new Date(value));
+};
+
+const isManualModalOpen = ref(false);
+const manualQuantities = reactive<Record<number, number>>({});
+
+const manualForm = useForm({
+    jastip_session_id: props.selectedSession?.id ?? 0,
+    customer_name: '',
+    customer_whatsapp: '',
+    customer_address: '',
+    payment_method: 'transfer' as 'cash' | 'transfer' | 'qris',
+    order_status: 'paid' as 'paid' | 'pending_verification',
+    notes: '',
+    proof: null as File | null,
+    items: [] as Array<{ session_menu_id: number; quantity: number }>,
+});
+
+const openManualModal = () => {
+    manualForm.reset();
+    manualForm.clearErrors();
+    manualForm.jastip_session_id = props.selectedSession?.id ?? 0;
+    manualForm.payment_method = 'transfer';
+    manualForm.order_status = 'paid';
+    manualForm.proof = null;
+    for (const menu of props.sessionMenus) {
+        manualQuantities[menu.id] = 0;
+    }
+    isManualModalOpen.value = true;
+};
+
+const manualTotal = computed(() => {
+    return props.sessionMenus.reduce((sum, menu) => sum + menu.price * (manualQuantities[menu.id] ?? 0), 0);
+});
+
+const handleManualProofChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    manualForm.proof = target.files?.[0] ?? null;
+};
+
+const submitManualOrder = () => {
+    manualForm.items = props.sessionMenus
+        .filter((menu) => (manualQuantities[menu.id] ?? 0) > 0)
+        .map((menu) => ({
+            session_menu_id: menu.id,
+            quantity: manualQuantities[menu.id] ?? 0,
+        }));
+
+    if (manualForm.items.length === 0) {
+        toast.error('Pilih minimal satu menu.');
+        return;
+    }
+
+    manualForm.post('/orders/manual', {
+        forceFormData: true,
+        onSuccess: () => {
+            isManualModalOpen.value = false;
+            toast.success('Pesanan manual berhasil ditambahkan!');
+        },
+        onError: () => {
+            toast.error('Gagal menyimpan pesanan manual.');
+        },
+    });
 };
 
 const previewOpen = ref(false);
@@ -185,12 +261,18 @@ const updateOrderStatus = (order: Order, event: Event) => {
                 </p>
             </div>
 
-            <Button v-if="selectedSession" variant="outline" as-child>
-                <a :href="`/orders/export?session_id=${selectedSession.id}`">
-                    <Download class="mr-2 h-4 w-4" />
-                    Export Excel
-                </a>
-            </Button>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button v-if="selectedSession" @click="openManualModal">
+                    <Plus class="mr-2 h-4 w-4" />
+                    Pesanan Manual
+                </Button>
+                <Button v-if="selectedSession" variant="outline" as-child>
+                    <a :href="`/orders/export?session_id=${selectedSession.id}`">
+                        <Download class="mr-2 h-4 w-4" />
+                        Export Excel
+                    </a>
+                </Button>
+            </div>
         </div>
 
         <!-- Dynamic Menu Statistics (verified payments only) -->
@@ -356,6 +438,159 @@ const updateOrderStatus = (order: Order, event: Event) => {
         </div>
 
         <PaginationControls v-if="orders.last_page > 1" :meta="orders" />
+
+        <!-- Manual Order Modal (for WhatsApp orders) -->
+        <Dialog v-model:open="isManualModalOpen">
+            <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Tambah Pesanan Manual</DialogTitle>
+                    <DialogDescription v-if="selectedSession">
+                        Input pesanan dari WhatsApp ke sesi <strong>{{ selectedSession.name }}</strong>.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form class="space-y-4" @submit.prevent="submitManualOrder">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="manual_name">Nama Pembeli</Label>
+                            <Input id="manual_name" v-model="manualForm.customer_name" placeholder="Nama pembeli" required />
+                            <InputError :message="manualForm.errors.customer_name" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="manual_wa">No. WhatsApp</Label>
+                            <Input
+                                id="manual_wa"
+                                v-model="manualForm.customer_whatsapp"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
+                                placeholder="0812xxxxxxxx"
+                                required
+                                @input="manualForm.customer_whatsapp = manualForm.customer_whatsapp.replace(/\D/g, '')"
+                            />
+                            <InputError :message="manualForm.errors.customer_whatsapp" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label for="manual_address">Alamat Lengkap</Label>
+                        <textarea
+                            id="manual_address"
+                            v-model="manualForm.customer_address"
+                            rows="2"
+                            placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan..."
+                            required
+                            class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        />
+                        <InputError :message="manualForm.errors.customer_address" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <Label>Pilih Menu</Label>
+                        <div class="divide-y rounded-lg border">
+                            <div
+                                v-for="menu in sessionMenus"
+                                :key="menu.id"
+                                class="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                            >
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <img
+                                        v-if="menu.image_url"
+                                        :src="menu.image_url"
+                                        :alt="menu.name"
+                                        class="h-11 w-11 shrink-0 rounded-md border object-cover"
+                                    />
+                                    <div
+                                        v-else
+                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"
+                                    >
+                                        <UtensilsCrossed class="h-4 w-4 opacity-50" />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="truncate font-medium">{{ menu.name }}</p>
+                                        <p class="text-xs text-muted-foreground">
+                                            {{ formatCurrency(menu.price) }}
+                                            <span v-if="menu.is_stock_limited"> · Stok {{ menu.stock_quantity ?? 0 }}</span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-1.5">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        class="h-7 w-7"
+                                        :disabled="(manualQuantities[menu.id] ?? 0) === 0"
+                                        @click="manualQuantities[menu.id] = Math.max(0, (manualQuantities[menu.id] ?? 0) - 1)"
+                                    >
+                                        <Minus class="h-3 w-3" />
+                                    </Button>
+                                    <span class="w-6 text-center text-xs font-bold">{{ manualQuantities[menu.id] ?? 0 }}</span>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        class="h-7 w-7"
+                                        @click="manualQuantities[menu.id] = (manualQuantities[menu.id] ?? 0) + 1"
+                                    >
+                                        <Plus class="h-3 w-3" />
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-right text-sm font-bold text-emerald-500">
+                            Total: {{ formatCurrency(manualTotal) }}
+                        </p>
+                        <InputError :message="manualForm.errors.items" />
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="manual_method">Metode Pembayaran</Label>
+                            <select
+                                id="manual_method"
+                                v-model="manualForm.payment_method"
+                                class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            >
+                                <option value="transfer">Transfer</option>
+                                <option value="qris">QRIS</option>
+                                <option value="cash">Tunai</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="manual_status">Status Pesanan</Label>
+                            <select
+                                id="manual_status"
+                                v-model="manualForm.order_status"
+                                class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            >
+                                <option value="paid">Dibayar (Terverifikasi)</option>
+                                <option value="pending_verification">Menunggu Verifikasi</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label for="manual_proof">Bukti Bayar</Label>
+                        <Input id="manual_proof" type="file" accept=".jpg,.jpeg,.png,.pdf" required @change="handleManualProofChange" />
+                        <InputError :message="manualForm.errors.proof" />
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label for="manual_notes">Catatan (Opsional)</Label>
+                        <Input id="manual_notes" v-model="manualForm.notes" placeholder="Contoh: pesan via WA" />
+                    </div>
+
+                    <DialogFooter>
+                        <DialogClose as-child>
+                            <Button type="button" variant="outline">Batal</Button>
+                        </DialogClose>
+                        <Button type="submit" :disabled="manualForm.processing">
+                            {{ manualForm.processing ? 'Menyimpan...' : 'Simpan Pesanan' }}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="previewOpen">
             <DialogContent class="sm:max-w-lg">

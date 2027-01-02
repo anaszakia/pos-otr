@@ -82,6 +82,167 @@ const submitSearch = () => {
         { preserveState: false },
     );
 };
+
+const downloadReceiptJpg = () => {
+    const order = props.order;
+    if (!order) {
+        return;
+    }
+
+    const width = 720;
+    const padX = 56;
+    const lineHeight = 34;
+
+    // Pre-calculate exact height so nothing ever overlaps or clips
+    const rows: Array<[string, string]> = [['Pemesan', order.customer_name]];
+    if (order.session) {
+        rows.push(['Sesi', order.session.name]);
+    }
+    rows.push(['Waktu Order', formatDateTime(order.ordered_at)]);
+    rows.push(['Status', statusLabels[order.status] ?? order.status]);
+
+    const headerHeight = 200;
+    const infoHeight = rows.length * 32 + 30;
+    const itemsHeight = 46 + order.items.length * lineHeight + 24;
+    const totalHeight = 56;
+    const notesHeight = order.notes ? 56 : 0;
+    const footerHeight = 96;
+    const height = 48 + headerHeight + infoHeight + itemsHeight + totalHeight + notesHeight + footerHeight;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        return;
+    }
+
+    // Pure white background
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle outer border
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, width - 48, height - 48);
+
+    // Header
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('OTR JASTIP', width / 2, 86);
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('BUKTI PESANAN', width / 2, 112);
+
+    // Order number box (simple gray border)
+    ctx.strokeStyle = '#D1D5DB';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(padX + 60, 134, width - (padX + 60) * 2, 68);
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('NOMOR PESANAN', width / 2, 158);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(order.order_number, width / 2, 186);
+
+    // Dashed divider helper
+    const drawDivider = (posY: number) => {
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = '#D1D5DB';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX, posY);
+        ctx.lineTo(width - padX, posY);
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    let y = 246;
+    drawDivider(y - 18);
+
+    // Info rows
+    ctx.textAlign = 'left';
+    for (const [label, value] of rows) {
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(label, padX, y);
+
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(value, padX + 140, y);
+        y += 32;
+    }
+
+    y += 6;
+    drawDivider(y);
+    y += 34;
+
+    // Items header
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Rincian Pesanan', padX, y);
+    y += 30;
+
+    // Item rows
+    for (const item of order.items) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#374151';
+        ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(`${item.item_name} × ${item.quantity}`, padX, y);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(formatCurrency(item.subtotal), width - padX, y);
+        y += lineHeight;
+    }
+
+    y += 4;
+    drawDivider(y);
+    y += 34;
+
+    // Total
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('TOTAL', padX, y);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(formatCurrency(order.total_amount), width - padX, y);
+    y += 30;
+
+    // Notes
+    if (order.notes) {
+        y += 12;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(`Catatan: ${order.notes}`, padX, y);
+        y += 28;
+    }
+
+    // Footer
+    y += 24;
+    drawDivider(y);
+    y += 32;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('Tunjukkan bukti pesanan ini saat pengambilan di lokasi penjual.', width / 2, y);
+    ctx.fillText('Terima kasih telah memesan di OTR Jastip.', width / 2, y + 20);
+
+    const link = document.createElement('a');
+    link.download = `bukti-pesanan-${order.order_number}.jpg`;
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.click();
+};
 </script>
 
 <template>
@@ -177,13 +338,14 @@ const submitSearch = () => {
                         </div>
                     </div>
 
-                    <a
-                        :href="`/jastip/konfirmasi/${order.order_number}/bukti`"
-                        class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-emerald-600/20 transition hover:from-emerald-500 hover:to-teal-500"
+                    <button
+                        type="button"
+                        class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-stone-800 active:scale-[0.98]"
+                        @click="downloadReceiptJpg"
                     >
                         <Download class="h-4 w-4" />
-                        Download Bukti Pesanan (PDF)
-                    </a>
+                        Download Bukti Pesanan (JPG)
+                    </button>
                 </div>
 
                 <!-- Status Timeline -->

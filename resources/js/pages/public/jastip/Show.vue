@@ -65,6 +65,7 @@ for (const menu of props.session.menus) {
 const form = useForm({
     customer_name: '',
     customer_whatsapp: '',
+    customer_address: '',
     notes: '',
     proof: null as File | null,
     items: [] as Array<{ session_menu_id: number; quantity: number }>,
@@ -333,12 +334,29 @@ const submit = () => {
                                 id="customer_whatsapp"
                                 v-model="form.customer_whatsapp"
                                 type="tel"
-                                inputmode="tel"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
                                 placeholder="0812xxxxxxxx"
                                 required
                                 class="block w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 shadow-xs transition placeholder:text-stone-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                @input="form.customer_whatsapp = form.customer_whatsapp.replace(/\D/g, '')"
                             />
                             <InputError :message="form.errors.customer_whatsapp" />
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="customer_address" class="block text-xs font-bold text-stone-700">
+                                Alamat Lengkap
+                            </label>
+                            <textarea
+                                id="customer_address"
+                                v-model="form.customer_address"
+                                rows="2"
+                                placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan..."
+                                required
+                                class="block w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 shadow-xs transition placeholder:text-stone-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                            />
+                            <InputError :message="form.errors.customer_address" />
                         </div>
 
                         <div class="space-y-1.5">

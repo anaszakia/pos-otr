@@ -77,7 +77,8 @@ class PublicJastipOrderController extends Controller
 
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:255'],
-            'customer_whatsapp' => ['required', 'string', 'min:8', 'max:30'],
+            'customer_whatsapp' => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'customer_address' => ['required', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:500'],
             'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'items' => ['required', 'array', 'min:1'],
@@ -139,6 +140,7 @@ class PublicJastipOrderController extends Controller
                 'jastip_session_id' => $jastipSession->id,
                 'customer_name' => $validated['customer_name'],
                 'customer_whatsapp' => $this->normalizeWhatsapp($validated['customer_whatsapp']),
+                'customer_address' => $validated['customer_address'],
                 'total_amount' => $totalAmount,
                 'status' => OrderStatus::PendingVerification,
                 'notes' => $validated['notes'] ?? null,

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\JastipSession;
 use App\Models\Order;
@@ -116,14 +118,134 @@ class OrderManagementController extends Controller
             })
             ->sum('total_amount');
 
+        $sessionMenus = SessionMenu::query()
+            ->where('jastip_session_id', $request->integer('session_id'))
+            ->where('is_available', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'image_path', 'price', 'is_stock_limited', 'stock_quantity']);
+
         return Inertia::render('orders/Index', [
             'orders' => $orders,
             'sessions' => $sessions,
             'selectedSession' => $selectedSession,
+            'sessionMenus' => $sessionMenus,
             'menuStats' => $menuStats,
             'totalReceivedAmount' => $totalReceivedAmount,
             'filters' => $request->only(['source', 'status', 'session_id', 'search']),
         ]);
+    }
+
+    public function storeManual(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'jastip_session_id' => ['required', 'exists:jastip_sessions,id'],
+            'customer_name' => ['required', 'string', 'max:255'],
+            'customer_whatsapp' => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'customer_address' => ['required', 'string', 'max:500'],
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'order_status' => ['required', Rule::in([OrderStatus::Paid->value, OrderStatus::PendingVerification->value])],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.session_menu_id' => ['required', 'integer', 'distinct'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $proofPath = $request->hasFile('proof')
+            ? $request->file('proof')->store('payment-proofs', config('filesystems.private_upload_disk', 'local'))
+            : null;
+
+        $isPaid = $validated['order_status'] === OrderStatus::Paid->value;
+        $orderStatus = OrderStatus::from($validated['order_status']);
+        $paymentMethod = PaymentMethod::from($validated['payment_method']);
+
+        DB::transaction(function () use ($request, $validated, $proofPath, $isPaid, $orderStatus, $paymentMethod): void {
+            $menuIds = collect($validated['items'])->pluck('session_menu_id')->all();
+
+            $menus = SessionMenu::query()
+                ->where('jastip_session_id', $validated['jastip_session_id'])
+                ->whereIn('id', $menuIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $orderItemsPayload = [];
+            $totalAmount = 0;
+
+            foreach ($validated['items'] as $item) {
+                $menu = $menus->get($item['session_menu_id']);
+
+                if (! $menu) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Salah satu menu yang dipilih tidak ditemukan pada sesi ini.',
+                    ]);
+                }
+
+                $quantity = (int) $item['quantity'];
+
+                if (! $menu->hasSufficientStock($quantity)) {
+                    throw ValidationException::withMessages([
+                        'items' => "Stok untuk menu {$menu->name} tidak mencukupi.",
+                    ]);
+                }
+
+                if ($menu->is_stock_limited) {
+                    $menu->decrement('stock_quantity', $quantity);
+                }
+
+                $subtotal = $menu->price * $quantity;
+                $totalAmount += $subtotal;
+
+                $orderItemsPayload[] = [
+                    'session_menu_id' => $menu->id,
+                    'item_name' => $menu->name,
+                    'unit_price' => $menu->price,
+                    'quantity' => $quantity,
+                    'subtotal' => $subtotal,
+                ];
+            }
+
+            $whatsapp = null;
+            if (! empty($validated['customer_whatsapp'])) {
+                $digits = preg_replace('/\D+/', '', $validated['customer_whatsapp']) ?? '';
+                $whatsapp = str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits;
+            }
+
+            $order = Order::create([
+                'order_number' => 'JST-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+                'source' => OrderSource::Jastip,
+                'jastip_session_id' => $validated['jastip_session_id'],
+                'customer_name' => $validated['customer_name'],
+                'customer_whatsapp' => $whatsapp,
+                'customer_address' => $validated['customer_address'],
+                'total_amount' => $totalAmount,
+                'status' => $orderStatus,
+                'notes' => $validated['notes'] ?? null,
+                'ordered_at' => now(),
+            ]);
+
+            $order->items()->createMany($orderItemsPayload);
+
+            $order->payments()->create([
+                'method' => $paymentMethod,
+                'amount' => $totalAmount,
+                'status' => $isPaid ? PaymentStatus::Verified : PaymentStatus::Pending,
+                'proof_path' => $proofPath,
+                'paid_at' => $isPaid ? now() : null,
+                'verified_by' => $isPaid ? $request->user()->id : null,
+                'verified_at' => $isPaid ? now() : null,
+            ]);
+
+            $order->statusHistories()->create([
+                'from_status' => null,
+                'to_status' => $orderStatus,
+                'notes' => 'Pesanan manual (WA) ditambahkan oleh admin.',
+                'changed_by' => $request->user()->id,
+                'changed_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Pesanan manual berhasil ditambahkan.');
     }
 
     public function export(Request $request): HttpResponse

@@ -89,6 +89,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('orders')->name('orders.')->middleware('permission:orders.view')->group(function () {
         Route::get('/', [OrderManagementController::class, 'index'])->name('index');
         Route::get('export', [OrderManagementController::class, 'export'])->name('export');
+        Route::post('manual', [OrderManagementController::class, 'storeManual'])->name('manual.store')->middleware('permission:orders.process');
         Route::get('{order}', [OrderManagementController::class, 'show'])->name('show');
         Route::get('{order}/thermal', [OrderManagementController::class, 'thermalReceipt'])->name('thermal');
         Route::get('payments/{payment}/proof', [OrderManagementController::class, 'proof'])->name('payments.proof');

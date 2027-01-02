@@ -27,6 +27,7 @@ class Order extends Model
         'jastip_session_id',
         'customer_name',
         'customer_whatsapp',
+        'customer_address',
         'total_amount',
         'status',
         'notes',
